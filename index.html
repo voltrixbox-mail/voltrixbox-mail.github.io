@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Voltrixbox Mail</title>
+
+<style>
+:root {
+    --accent: #3454d1;          /* deep Windows 11 blue */
+    --accent-light: #4f6fff;
+    --bg: #eef0ff;              /* soft bluish background */
+    --glass-bg: rgba(255, 255, 255, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.35);
+    --text: #1e1e1e;
+    --radius: 14px;
+    --blur: 18px;
+    --shadow: 0 8px 24px rgba(0,0,0,0.12);
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    margin: 0;
+    padding: 0;
+    color: var(--text);
+}
+
+header {
+    background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    padding: 16px;
+    color: white;
+    font-size: 22px;
+    font-weight: 600;
+    box-shadow: var(--shadow);
+}
+
+#tabs {
+    display: flex;
+    backdrop-filter: blur(var(--blur));
+    background: var(--glass-bg);
+    border-bottom: 1px solid var(--glass-border);
+    padding-left: 6px;
+}
+
+.tab {
+    padding: 10px 14px;
+    cursor: pointer;
+    margin-right: 6px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    transition: 0.2s;
+    font-weight: 500;
+    font-size: 14px;
+}
+
+.tab:hover {
+    background: rgba(255,255,255,0.7);
+}
+
+.tab.active {
+    background: white;
+    border-bottom: 3px solid var(--accent);
+    color: var(--accent);
+}
+
+#container {
+    padding: 20px;
+}
+
+.view {
+    display: none;
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--blur));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+}
+
+.view.active {
+    display: block;
+}
+
+input, textarea, button, select {
+    font-size: 14px;
+    padding: 8px 10px;
+    margin: 4px 4px 4px 0;
+    border-radius: var(--radius);
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+    transition: 0.2s;
+}
+
+input, textarea, select {
+    width: 100%;
+}
+
+input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(52,84,209,0.25);
+}
+
+button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    width: auto;
+    display: inline-block;
+}
+
+button:hover {
+    background: var(--accent-light);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+}
+
+th {
+    background: var(--accent);
+    color: white;
+    padding: 8px;
+    text-align: left;
+}
+
+td {
+    background: white;
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+tr:hover td {
+    background: #e7ebff;
+}
+
+h3 {
+    margin-top: 0;
+}
+
+.small-note {
+    font-size: 12px;
+    color: #555;
+}
+</style>
+</head>
+<body>
+
+<header>Voltrixbox Mail</header>
+
+<div id="tabs">
+    <div class="tab active" data-target="account">Account</div>
+    <div class="tab" data-target="inbox">Inbox</div>
+    <div class="tab" data-target="sent">Sent</div>
+    <div class="tab" data-target="outbox">Outbox</div>
+    <div class="tab" data-target="trash">Trash</div>
+    <div class="tab" data-target="compose">Compose</div>
+    <div class="tab" data-target="addressbook">Address Book</div>
+</div>
+
+<div id="container">
+
+<!-- ACCOUNT -->
+<div id="account" class="view active">
+    <h3>Account</h3>
+    <label>Username:</label><br>
+    <input id="username" placeholder="Username"
+           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><br>
+    <button onclick="createAccount()">Create Account</button>
+    <p id="currentAccount" class="small-note" style="margin-top:8px;"></p>
+
+    <h3>Save Account</h3>
+    <button onclick="saveAccount()">Save Account (.db)</button>
+
+    <h3>Load Account</h3>
+    <input type="file" id="loadFile" onchange="loadAccountFile()">
+</div>
+
+<!-- INBOX -->
+<div id="inbox" class="view">
+    <h3>Inbox</h3>
+    <table id="inboxTable">
+        <thead>
+            <tr>
+                <th>From</th><th>Subject</th><th>Time</th><th>Priority</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- SENT -->
+<div id="sent" class="view">
+    <h3>Sent</h3>
+    <table id="sentTable">
+        <thead>
+            <tr>
+                <th>To</th><th>Subject</th><th>Time</th><th>Priority</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- OUTBOX -->
+<div id="outbox" class="view">
+    <h3>Outbox (Queued)</h3>
+    <table id="outboxTable">
+        <thead>
+            <tr>
+                <th>To</th><th>Subject</th><th>Time</th><th>Priority</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- TRASH -->
+<div id="trash" class="view">
+    <h3>Trash</h3>
+    <table id="trashTable">
+        <thead>
+            <tr>
+                <th>From</th><th>To</th><th>Subject</th><th>Time</th><th>Priority</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- COMPOSE -->
+<div id="compose" class="view">
+    <h3>Compose</h3>
+    <p class="small-note">Your address: <span id="myAddress"></span></p>
+    <label>To (username@{userid}-vlb):</label><br>
+    <input id="to" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><br>
+    <label>Subject:</label><br>
+    <input id="subject" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><br>
+    <label>Priority:</label><br>
+    <select id="priority">
+        <option value="Normal">Normal</option>
+        <option value="High">High</option>
+    </select><br>
+    <label>Body:</label><br>
+    <textarea id="body" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><br>
+    <button onclick="sendMail()">Send</button>
+</div>
+
+<!-- ADDRESS BOOK -->
+<div id="addressbook" class="view">
+    <h3>Address Book</h3>
+    <label>Name:</label><br>
+    <input id="abName" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><br>
+    <label>Address (username@{userid}-vlb):</label><br>
+    <input id="abAddress" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><br>
+    <label>Notes:</label><br>
+    <textarea id="abNotes" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><br>
+    <button onclick="addAddressBookEntry()">Add Entry</button>
+
+    <table id="addressTable">
+        <thead>
+            <tr>
+                <th>Name</th><th>Address</th><th>Notes</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+// ===============================
+// GLOBAL STATE
+// ===============================
+let account = null;
+let peer = null;
+let db = {
+    inbox: [],
+    sent: [],
+    outbox: [],
+    trash: [],
+    addressBook: []
+};
+let savedSinceChange = false;
+
+// ===============================
+// TABS
+// ===============================
+document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        t.classList.add('active');
+        document.getElementById(t.dataset.target).classList.add('active');
+        refreshUI();
+    });
+});
+
+// ===============================
+// ACCOUNT
+// ===============================
+function updateAccountLabel() {
+    const el = document.getElementById('currentAccount');
+    const addrEl = document.getElementById('myAddress');
+    if (account) {
+        el.textContent = "Current account: " + account.address;
+        addrEl.textContent = account.address;
+    } else {
+        el.textContent = "No account loaded.";
+        addrEl.textContent = "";
+    }
+}
+
+function createAccount() {
+    let username = document.getElementById('username').value.trim();
+    if (!username) {
+        alert("Enter username");
+        return;
+    }
+    let userid = Math.floor(Math.random() * 1e11).toString();
+    let peerid = userid + "-vlb";
+    account = {
+        username,
+        userid,
+        peerid,
+        address: username + "@" + peerid
+    };
+    db = { inbox: [], sent: [], outbox: [], trash: [], addressBook: [] };
+    startPeer();
+    updateAccountLabel();
+    savedSinceChange = false;
+    alert("Account created: " + account.address);
+}
+
+// ===============================
+// PEERJS
+// ===============================
+function startPeer() {
+    if (!account) return;
+    if (peer) {
+        try { peer.destroy(); } catch(e) {}
+    }
+    peer = new Peer(account.peerid, {
+        host: "peerjs.com",
+        port: 443,
+        secure: true
+    });
+
+    peer.on("open", () => {
+        console.log("Connected as", account.peerid);
+    });
+
+    peer.on("connection", conn => {
+        conn.on("data", msg => {
+            db.inbox.push(msg);
+            savedSinceChange = false;
+            refreshUI();
+        });
+    });
+
+    peer.on("error", err => {
+        console.log("Peer error:", err);
+    });
+}
+
+// ===============================
+// MESSAGES
+// ===============================
+function sendMail() {
+    if (!account) {
+        alert("Create or load an account first");
+        return;
+    }
+
+    let to = document.getElementById('to').value.trim();
+    let subject = document.getElementById('subject').value.trim();
+    let body = document.getElementById('body').value.trim();
+    let priority = document.getElementById('priority').value;
+
+    if (!to || !subject || !body) {
+        alert("Fill all fields");
+        return;
+    }
+
+    if (!confirm("Are you sure you want to send this email with Voltrixbox Mail?")) {
+        return;
+    }
+
+    let parts = to.split("@");
+    if (parts.length !== 2) {
+        alert("Invalid address");
+        return;
+    }
+
+    let peerid = parts[1];
+    let msg = {
+        from: account.address,
+        to,
+        subject,
+        body,
+        priority,
+        time: new Date().toISOString()
+    };
+
+    let conn = peer.connect(peerid);
+    conn.on("open", () => {
+        conn.send(msg);
+        db.sent.push(msg);
+        savedSinceChange = false;
+        refreshUI();
+        alert("Sent");
+    });
+    conn.on("error", () => {
+        db.outbox.push(msg);
+        savedSinceChange = false;
+        refreshUI();
+        alert("Peer offline. Message queued in Outbox.");
+    });
+}
+
+function viewMessage(msg) {
+    alert(
+        "From: " + (msg.from || "") + "\n" +
+        "To: " + (msg.to || "") + "\n" +
+        "Time: " + msg.time + "\n" +
+        "Priority: " + (msg.priority || "Normal") + "\n\n" +
+        "Subject: " + msg.subject + "\n\n" +
+        msg.body
+    );
+}
+
+function deleteFromInbox(index) {
+    if (!confirm("Move this email to Trash?")) return;
+    let msg = db.inbox.splice(index, 1)[0];
+    db.trash.push(msg);
+    savedSinceChange = false;
+    refreshUI();
+}
+
+function deleteFromSent(index) {
+    if (!confirm("Move this email to Trash?")) return;
+    let msg = db.sent.splice(index, 1)[0];
+    db.trash.push(msg);
+    savedSinceChange = false;
+    refreshUI();
+}
+
+function deleteFromOutbox(index) {
+    if (!confirm("Delete this queued message so it will NOT be sent?")) return;
+    db.outbox.splice(index, 1);
+    savedSinceChange = false;
+    refreshUI();
+}
+
+function restoreFromTrash(index) {
+    if (!confirm("Restore this email to Inbox?")) return;
+    let msg = db.trash.splice(index, 1)[0];
+    db.inbox.push(msg);
+    savedSinceChange = false;
+    refreshUI();
+}
+
+function deletePermanentFromTrash(index) {
+    if (!confirm("Delete this email permanently?")) return;
+    db.trash.splice(index, 1);
+    savedSinceChange = false;
+    refreshUI();
+}
+
+// ===============================
+// ADDRESS BOOK
+// ===============================
+function addAddressBookEntry() {
+    if (!account) {
+        alert("Create or load an account first");
+        return;
+    }
+    let name = document.getElementById('abName').value.trim();
+    let address = document.getElementById('abAddress').value.trim();
+    let notes = document.getElementById('abNotes').value.trim();
+
+    if (!name || !address) {
+        alert("Name and Address required");
+        return;
+    }
+
+    db.addressBook.push({ name, address, notes });
+    document.getElementById('abName').value = "";
+    document.getElementById('abAddress').value = "";
+    document.getElementById('abNotes').value = "";
+    savedSinceChange = false;
+    refreshUI();
+}
+
+function showAddressBookEntry(index) {
+    let entry = db.addressBook[index];
+    let info =
+        "Name: " + entry.name + "\n" +
+        "Address: " + entry.address + "\n" +
+        "Notes: " + (entry.notes || "");
+    let choice = prompt(
+        info + "\n\nType:\nuse - to use in To\nedit - to edit\ndelete - to delete\n(cancel to do nothing)",
+        ""
+    );
+    if (!choice) return;
+    choice = choice.toLowerCase();
+    if (choice === "use") {
+        document.getElementById('to').value = entry.address;
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelector('.tab[data-target="compose"]').classList.add('active');
+        document.getElementById('compose').classList.add('active');
+    } else if (choice === "delete") {
+        if (confirm("Delete this address book entry?")) {
+            db.addressBook.splice(index, 1);
+            savedSinceChange = false;
+            refreshUI();
+        }
+    } else if (choice === "edit") {
+        let newName = prompt("Edit name:", entry.name) || entry.name;
+        let newAddress = prompt("Edit address:", entry.address) || entry.address;
+        let newNotes = prompt("Edit notes:", entry.notes || "") || entry.notes;
+        entry.name = newName;
+        entry.address = newAddress;
+        entry.notes = newNotes;
+        savedSinceChange = false;
+        refreshUI();
+    }
+}
+
+// ===============================
+// SAVE / LOAD
+// ===============================
+function saveAccount() {
+    if (!account) {
+        alert("No account to save");
+        return;
+    }
+
+    let data = {
+        account,
+        db
+    };
+
+    let blob = new Blob([JSON.stringify(data)], {type: "application/json"});
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = account.username + ".db";
+    a.click();
+    savedSinceChange = true;
+}
+
+function loadAccountFile() {
+    let file = document.getElementById("loadFile").files[0];
+    if (!file) return;
+
+    let reader = new FileReader();
+    reader.onload = () => {
+        let data = JSON.parse(reader.result);
+        account = data.account;
+        db = data.db || { inbox: [], sent: [], outbox: [], trash: [], addressBook: [] };
+        startPeer();
+        updateAccountLabel();
+        refreshUI();
+        savedSinceChange = true;
+        alert("Loaded account: " + account.address);
+    };
+    reader.readAsText(file);
+}
+
+// ===============================
+// FORCE SAVE ON EXIT
+// ===============================
+window.onbeforeunload = function(e) {
+    if (!savedSinceChange) {
+        return "You MUST save your account before closing!";
+    }
+};
+
+// ===============================
+// UI REFRESH
+// ===============================
+function refreshUI() {
+    updateAccountLabel();
+    fillInbox();
+    fillSent();
+    fillOutbox();
+    fillTrash();
+    fillAddressBook();
+}
+
+function fillInbox() {
+    let tbody = document.querySelector("#inboxTable tbody");
+    tbody.innerHTML = "";
+    db.inbox.forEach((msg, i) => {
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${msg.from}</td>
+            <td>${msg.subject}</td>
+            <td>${msg.time}</td>
+            <td>${msg.priority || "Normal"}</td>
+            <td>
+                <button onclick="viewMessage(db.inbox[${i}])">View</button>
+                <button onclick="deleteFromInbox(${i})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function fillSent() {
+    let tbody = document.querySelector("#sentTable tbody");
+    tbody.innerHTML = "";
+    db.sent.forEach((msg, i) => {
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${msg.to}</td>
+            <td>${msg.subject}</td>
+            <td>${msg.time}</td>
+            <td>${msg.priority || "Normal"}</td>
+            <td>
+                <button onclick="viewMessage(db.sent[${i}])">View</button>
+                <button onclick="deleteFromSent(${i})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function fillOutbox() {
+    let tbody = document.querySelector("#outboxTable tbody");
+    tbody.innerHTML = "";
+    db.outbox.forEach((msg, i) => {
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${msg.to}</td>
+            <td>${msg.subject}</td>
+            <td>${msg.time}</td>
+            <td>${msg.priority || "Normal"}</td>
+            <td>
+                <button onclick="viewMessage(db.outbox[${i}])">View</button>
+                <button onclick="deleteFromOutbox(${i})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function fillTrash() {
+    let tbody = document.querySelector("#trashTable tbody");
+    tbody.innerHTML = "";
+    db.trash.forEach((msg, i) => {
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${msg.from || ""}</td>
+            <td>${msg.to || ""}</td>
+            <td>${msg.subject}</td>
+            <td>${msg.time}</td>
+            <td>${msg.priority || "Normal"}</td>
+            <td>
+                <button onclick="viewMessage(db.trash[${i}])">View</button>
+                <button onclick="restoreFromTrash(${i})">Restore</button>
+                <button onclick="deletePermanentFromTrash(${i})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function fillAddressBook() {
+    let tbody = document.querySelector("#addressTable tbody");
+    tbody.innerHTML = "";
+    db.addressBook.forEach((entry, i) => {
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${entry.name}</td>
+            <td>${entry.address}</td>
+            <td>${entry.notes || ""}</td>
+            <td>
+                <button onclick="showAddressBookEntry(${i})">Open</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// initial
+refreshUI();
+</script>
+
+</body>
+</html>
